@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "prepare_data",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/prepare_data.py",
+      "args": [
+        "--spider-root",
+        "data/raw/spider",
+        "--bird-train-root",
+        "data/raw/bird/train",
+        "--bird-dev-root",
+        "data/raw/bird/dev",
+        "--out",
+        "data/processed",
+        "--splits-file",
+        "configs/splits.json"
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}
