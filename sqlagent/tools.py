@@ -148,6 +148,17 @@ class ToolEnv:
         self.history.append(("<invalid>", reason, result))
         return result
 
+    @classmethod
+    def check_call(cls, name: str, arguments=None) -> str | None:
+        """Why a call is malformed (unknown tool, bad JSON, missing/extra/mistyped arguments), else None."""
+        if name not in TOOL_NAMES:
+            return f"unknown tool '{name}'"
+        try:
+            args = cls._parse_args(arguments)
+        except ValueError as exc:
+            return str(exc)
+        return cls._validate(name, args)
+
     # ---- internals ---------------------------------------------------------------------
 
     def _account(self, result: ToolResult) -> ToolResult:

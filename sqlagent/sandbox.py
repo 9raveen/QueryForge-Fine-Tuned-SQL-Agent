@@ -188,6 +188,14 @@ class Sandbox:
         ).fetchall()
         return [r[0] for r in rows]
 
+    def schema_sql(self) -> str:
+        """CREATE statements for all tables and views (used by the single-shot baseline prompt)."""
+        rows = self._admin.execute(
+            "SELECT sql FROM sqlite_master WHERE type IN ('table', 'view') AND sql IS NOT NULL "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name"
+        ).fetchall()
+        return "\n".join(r[0].strip().rstrip(";") + ";" for r in rows)
+
     def resolve_table(self, name: str) -> str | None:
         """Case-insensitive table lookup; returns the real table name or None."""
         wanted = name.strip().lower()

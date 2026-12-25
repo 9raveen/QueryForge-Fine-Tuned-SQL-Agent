@@ -53,6 +53,22 @@ def big_db(tmp_path):
 
 
 @pytest.fixture
+def processed(bench):
+    """The synthetic benchmark after prepare_dataset: {split name: [Example]}; files are in bench['tmp']/out."""
+    from sqlagent.data import load_processed, prepare_dataset
+
+    prepare_dataset(
+        out_dir=bench["tmp"] / "out",
+        splits_file=bench["tmp"] / "splits.json",
+        spider_root=bench["spider"],
+        bird_train_root=bench["bird_train"],
+        bird_dev_root=bench["bird_dev"],
+        log=lambda *_: None,
+    )
+    return load_processed(bench["tmp"] / "out")
+
+
+@pytest.fixture
 def bench(tmp_path):
     """Synthetic Spider + BIRD trees with deliberate traps:
 
