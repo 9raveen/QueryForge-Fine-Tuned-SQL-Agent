@@ -41,6 +41,19 @@ def test_parse_failures(text, fragment):
     assert call is None and fragment in err
 
 
+def test_parse_fenced_and_embedded_json_fallback():
+    fenced = 'Plan: look first.\n\n```json\n{"name": "list_tables", "arguments": {}}\n```\nDone'
+    assert parse_tool_call(fenced)[0] == {"name": "list_tables", "arguments": {}}
+    assert strip_tool_call(fenced).split() == ["Plan:", "look", "first.", "Done"]
+    nested = 'ok {"name": "run_sql", "arguments": {"sql": "SELECT \'{x}\'"}} bye'
+    assert parse_tool_call(nested)[0]["arguments"] == {"sql": "SELECT '{x}'"}
+    assert strip_tool_call(nested) == "ok  bye"
+    # JSON that is not a tool call does not count; tags still win over fenced JSON
+    assert parse_tool_call('```json\n{"a": 1}\n```')[1].startswith("no tool call found")
+    both = '<tool_call>{"name": "list_tables", "arguments": {}}</tool_call> {"name": "run_sql", "arguments": {}}'
+    assert parse_tool_call(both)[0]["name"] == "list_tables"
+
+
 def test_parse_bare_json_and_null_arguments():
     assert parse_tool_call('{"name": "list_tables", "arguments": null}')[0] == {"name": "list_tables", "arguments": {}}
 
