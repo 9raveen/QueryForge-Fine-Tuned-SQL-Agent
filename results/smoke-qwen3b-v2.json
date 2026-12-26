@@ -1,0 +1,84 @@
+{
+  "run": "smoke-qwen3b-v2",
+  "note": "Qwen2.5-Coder-3B zero-shot agent, lenient parser, n=30 smoke test",
+  "config": {
+    "settings": {
+      "split": "val",
+      "mode": "agent",
+      "backend": "hf",
+      "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+      "adapter": null,
+      "few_shot": 0,
+      "seed": 13,
+      "limit": 30,
+      "max_steps": 8,
+      "temperature": 0.0,
+      "provider": null,
+      "oracle_style": "explore",
+      "dtype": "float16",
+      "load_in_4bit": false,
+      "template_kwargs": "{}"
+    },
+    "git_sha": "dc5299a",
+    "split_file_sha256": "e34e804c126f37a2",
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2"
+    },
+    "started": "2026-12-26 12:57:46"
+  },
+  "metrics": {
+    "n": 30,
+    "modes": {
+      "agent": 30
+    },
+    "ex": {
+      "mean": 0.26666666666666666,
+      "lo": 0.1,
+      "hi": 0.43333333333333335,
+      "n": 30
+    },
+    "ex_set": {
+      "mean": 0.26666666666666666,
+      "lo": 0.1,
+      "hi": 0.43333333333333335,
+      "n": 30
+    },
+    "answered_rate": 0.36666666666666664,
+    "valid_call_rate": 0.6847290640394088,
+    "mean_steps": 6.766666666666667,
+    "error_recovery": {
+      "episodes": 24,
+      "recovered": 5,
+      "rate": 0.20833333333333334
+    },
+    "by_difficulty": {},
+    "by_source": {
+      "spider": {
+        "mean": 0.26666666666666666,
+        "lo": 0.1,
+        "hi": 0.43333333333333335,
+        "n": 30
+      }
+    },
+    "by_gold_rows": {
+      "gold_nonempty": {
+        "mean": 0.26666666666666666,
+        "lo": 0.1,
+        "hi": 0.43333333333333335,
+        "n": 30
+      }
+    },
+    "failure_reasons": {
+      "no_answer": 19,
+      "mismatch": 2,
+      "pred_error": 1
+    },
+    "tokens": {
+      "prompt": 198036,
+      "completion": 16773
+    }
+  }
+}
