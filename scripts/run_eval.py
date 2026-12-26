@@ -29,14 +29,14 @@ from sqlagent.data import read_jsonl  # noqa: E402
 from sqlagent.metrics import aggregate, format_summary, read_episodes  # noqa: E402
 
 GUARDED = ("split", "mode", "backend", "model", "adapter", "few_shot", "seed", "limit", "max_steps",
-           "temperature", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
+           "temperature", "provider", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
 
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--run-name", required=True)
     p.add_argument("--split", required=True, choices=["train", "val", "test_a", "test_b"])
-    p.add_argument("--backend", required=True, choices=["oracle", "hf"])
+    p.add_argument("--backend", required=True, choices=["oracle", "hf", "api"])
     p.add_argument("--mode", default="agent", choices=["agent", "single_shot"])
     p.add_argument("--data", default="data/processed")
     p.add_argument("--out", default="runs")
@@ -49,6 +49,9 @@ def parse_args():
     p.add_argument("--metrics-only", action="store_true", help="recompute metrics.json from episodes.jsonl")
     p.add_argument("--oracle-style", default="explore", choices=["direct", "explore", "full"])
     p.add_argument("--model")
+    p.add_argument("--provider", choices=["groq", "gemini", "openrouter"], help="for --backend api; key from GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY")
+    p.add_argument("--workers", type=int, default=2, help="api concurrency")
+    p.add_argument("--min-interval", type=float, default=0.0, help="api: min seconds between requests (rate limits)")
     p.add_argument("--adapter")
     p.add_argument("--dtype", default="float16")
     p.add_argument("--load-in-4bit", action="store_true")
@@ -83,7 +86,13 @@ def make_backend(args, examples):
     if args.backend == "oracle":
         return OracleBackend(examples, style=args.oracle_style)
     if not args.model:
-        raise SystemExit("--backend hf needs --model")
+        raise SystemExit(f"--backend {args.backend} needs --model")
+    if args.backend == "api":
+        from sqlagent.backends import ApiBackend
+
+        if not args.provider:
+            raise SystemExit("--backend api needs --provider")
+        return ApiBackend(args.provider, args.model, temperature=args.temperature, workers=args.workers, min_interval_s=args.min_interval)
     from sqlagent.backends import HFBackend
 
     return HFBackend(
