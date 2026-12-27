@@ -18,3 +18,4 @@ downloads/
 .env
 runs/
 data/sft/
+checkpoints/

@@ -99,3 +99,21 @@ assistant turn is excluded from the loss (`train_turns`); every trajectory is re
 ## Phase 2a gate
 - 100% of trajectories replay to EX = 1 (enforced; failures are counted under `skipped`).
 - `results/sft_stats.json` reviewed: style mix, step histogram, approximate token lengths (p95 within the context budget).
+
+## Phase 3a: loss mask check (real tokenizer)
+```powershell
+pip install transformers
+python scripts/check_sft_tokens.py --model Qwen/Qwen2.5-Coder-3B-Instruct
+```
+Prints real token-length stats and one decoded example with trained spans marked `[[ ... ]]`. Gate: only assistant tool calls
+(plus `<|im_end|>`) are trained, the injected-error turn is not, and no sequence exceeds the context limit.
+
+## Phase 3b: LoRA SFT
+```powershell
+python scripts/train_sft.py --run-name sft-smoke --max-steps 30     # smoke test: loss falls, memory fits (GPU)
+python scripts/train_sft.py --run-name sft-v1 --epochs 2            # full run, resumable (re-run the same command)
+```
+Output in `checkpoints/<run>/` (ignored by git): `adapter-final`, `adapter-latest`, `train_log.jsonl`, `train_summary.json`.
+Plain PyTorch loop, loss only on the trained assistant turns, logits computed only at labeled positions.
+Evaluate with `scripts/run_eval.py ... --backend hf --model <base> --adapter checkpoints/<run>/adapter-final`.
+`--max-steps` changes the LR schedule, so smoke tests and full runs need different run names (enforced).
