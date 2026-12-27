@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import random
+import sys
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
@@ -153,7 +154,7 @@ def run_single_shot(
     on_record: Callable[[dict], None] | None = None,
 ) -> list[dict]:
     """Baseline (a): the full schema in the prompt, one SQL answer, no tools."""
-    records = []
+    records, warned = [], False
     for i in range(0, len(examples), batch_size):
         chunk = examples[i : i + batch_size]
         requests = []
@@ -167,13 +168,17 @@ def run_single_shot(
             requests.append(Request(messages, e.example_id, 0))
         for e, req, g in zip(chunk, requests, backend.generate(requests, None)):
             sql = extract_sql(g.text)
+            if g.error and not g.text:
+                if not warned:
+                    print(f"  [backend error] {g.error[:400]}", file=sys.stderr, flush=True)
+                    warned = True
             with Sandbox(e.db_path, timeout_s=eval_timeout_s) as sb:
                 match = execution_match(sb, sql, e.gold_sql)
             rec = _record(
                 e, "single_shot", match,
                 status="single_shot", final_sql=sql, steps=1, n_calls=1, n_invalid_calls=0 if sql else 1,
                 n_sql_errors=0, prompt_tokens=g.prompt_tokens, completion_tokens=g.completion_tokens,
-                messages=req.messages + [{"role": "assistant", "content": g.text}],
+                messages=req.messages + [{"role": "assistant", "content": g.text or (f"[backend error: {g.error}]" if g.error else "")}],
             )  # fmt: skip
             records.append(rec)
             if on_record:

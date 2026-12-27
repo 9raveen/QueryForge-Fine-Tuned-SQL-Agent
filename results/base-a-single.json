@@ -1,0 +1,83 @@
+{
+  "run": "base-a-single",
+  "note": "Qwen2.5-Coder-3B single-shot, val n=200 seed 13",
+  "config": {
+    "settings": {
+      "split": "val",
+      "mode": "single_shot",
+      "backend": "hf",
+      "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+      "adapter": null,
+      "few_shot": 0,
+      "seed": 13,
+      "limit": 200,
+      "max_steps": 8,
+      "temperature": 0.0,
+      "provider": null,
+      "oracle_style": "explore",
+      "dtype": "float16",
+      "load_in_4bit": false,
+      "template_kwargs": "{}"
+    },
+    "git_sha": "49840be",
+    "split_file_sha256": "4dac2f1adc3dc245",
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2"
+    },
+    "started": "2026-12-27 06:18:22"
+  },
+  "metrics": {
+    "n": 200,
+    "modes": {
+      "single_shot": 200
+    },
+    "ex": {
+      "mean": 0.615,
+      "lo": 0.55,
+      "hi": 0.68,
+      "n": 200
+    },
+    "ex_set": {
+      "mean": 0.625,
+      "lo": 0.56,
+      "hi": 0.69,
+      "n": 200
+    },
+    "answered_rate": 1.0,
+    "valid_call_rate": 1.0,
+    "mean_steps": 1.0,
+    "error_recovery": {
+      "episodes": 0,
+      "recovered": 0,
+      "rate": null
+    },
+    "by_difficulty": {},
+    "by_source": {
+      "spider": {
+        "mean": 0.615,
+        "lo": 0.55,
+        "hi": 0.68,
+        "n": 200
+      }
+    },
+    "by_gold_rows": {
+      "gold_nonempty": {
+        "mean": 0.615,
+        "lo": 0.55,
+        "hi": 0.68,
+        "n": 200
+      }
+    },
+    "failure_reasons": {
+      "mismatch": 49,
+      "pred_error": 28
+    },
+    "tokens": {
+      "prompt": 80419,
+      "completion": 7561
+    }
+  }
+}

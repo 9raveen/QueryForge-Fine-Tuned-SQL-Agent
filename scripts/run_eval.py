@@ -29,7 +29,7 @@ from sqlagent.data import read_jsonl  # noqa: E402
 from sqlagent.metrics import aggregate, format_summary, read_episodes  # noqa: E402
 
 GUARDED = ("split", "mode", "backend", "model", "adapter", "few_shot", "seed", "limit", "max_steps",
-           "temperature", "provider", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
+           "temperature", "provider", "max_new_tokens", "api_extra", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
 
 
 def parse_args():
@@ -50,6 +50,7 @@ def parse_args():
     p.add_argument("--oracle-style", default="explore", choices=["direct", "explore", "full"])
     p.add_argument("--model")
     p.add_argument("--provider", choices=["groq", "gemini", "openrouter"], help="for --backend api; key from GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY")
+    p.add_argument("--api-extra", default="{}", help='JSON merged into the API request body, e.g. \'{"reasoning_effort": "low"}\'')
     p.add_argument("--workers", type=int, default=2, help="api concurrency")
     p.add_argument("--min-interval", type=float, default=0.0, help="api: min seconds between requests (rate limits)")
     p.add_argument("--adapter")
@@ -92,7 +93,7 @@ def make_backend(args, examples):
 
         if not args.provider:
             raise SystemExit("--backend api needs --provider")
-        return ApiBackend(args.provider, args.model, temperature=args.temperature, workers=args.workers, min_interval_s=args.min_interval)
+        return ApiBackend(args.provider, args.model, temperature=args.temperature, workers=args.workers, min_interval_s=args.min_interval, max_tokens=args.max_new_tokens, extra=json.loads(args.api_extra))
     from sqlagent.backends import HFBackend
 
     return HFBackend(
@@ -112,7 +113,7 @@ def main() -> int:
         settings = {k: getattr(args, k) for k in GUARDED}
         if config_path.exists():
             old = json.loads(config_path.read_text())["settings"]
-            changed = {k: (old.get(k), v) for k, v in settings.items() if old.get(k) != v}
+            changed = {k: (old[k], v) for k, v in settings.items() if k in old and old[k] != v}  # settings added later are not compared
             if changed:
                 print(f"run '{args.run_name}' already exists with different settings {changed}; use a new --run-name", file=sys.stderr)
                 return 2

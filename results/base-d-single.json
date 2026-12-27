@@ -1,0 +1,81 @@
+{
+  "run": "base-d-single",
+  "note": "gpt-oss-20b single-shot via Groq, n=50 seed 13, reasoning_effort=low",
+  "config": {
+    "settings": {
+      "split": "val",
+      "mode": "single_shot",
+      "backend": "api",
+      "model": "openai/gpt-oss-20b",
+      "adapter": null,
+      "few_shot": 0,
+      "seed": 13,
+      "limit": 50,
+      "max_steps": 8,
+      "temperature": 0.0,
+      "provider": "groq",
+      "max_new_tokens": 4096,
+      "api_extra": "{\"reasoning_effort\": \"low\"}",
+      "oracle_style": "explore",
+      "dtype": "float16",
+      "load_in_4bit": false,
+      "template_kwargs": "{}"
+    },
+    "git_sha": "49840be",
+    "split_file_sha256": "4b426ade2feb3997",
+    "versions": {
+      "python": "3.12.3"
+    },
+    "started": "2026-12-26 23:36:22"
+  },
+  "metrics": {
+    "n": 50,
+    "modes": {
+      "single_shot": 50
+    },
+    "ex": {
+      "mean": 0.6,
+      "lo": 0.46,
+      "hi": 0.72,
+      "n": 50
+    },
+    "ex_set": {
+      "mean": 0.64,
+      "lo": 0.5,
+      "hi": 0.76,
+      "n": 50
+    },
+    "answered_rate": 1.0,
+    "valid_call_rate": 1.0,
+    "mean_steps": 1.0,
+    "error_recovery": {
+      "episodes": 0,
+      "recovered": 0,
+      "rate": null
+    },
+    "by_difficulty": {},
+    "by_source": {
+      "spider": {
+        "mean": 0.6,
+        "lo": 0.46,
+        "hi": 0.72,
+        "n": 50
+      }
+    },
+    "by_gold_rows": {
+      "gold_nonempty": {
+        "mean": 0.6,
+        "lo": 0.46,
+        "hi": 0.72,
+        "n": 50
+      }
+    },
+    "failure_reasons": {
+      "mismatch": 20
+    },
+    "tokens": {
+      "prompt": 24251,
+      "completion": 3815
+    }
+  }
+}

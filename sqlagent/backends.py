@@ -189,6 +189,10 @@ class HFBackend:
         return results
 
 
+class QuotaExhausted(SystemExit):
+    """A per-day limit was hit; ends the whole run (finished episodes are already saved, so re-running resumes)."""
+
+
 class ApiBackend:
     """OpenAI-compatible chat-completions endpoint with native tool calling (Groq, Gemini, OpenRouter).
 
@@ -204,7 +208,7 @@ class ApiBackend:
 
     def __init__(self, provider: str, model: str, *, temperature: float = 0.0, max_tokens: int = 1024,
                  workers: int = 2, max_retries: int = 6, base_url: str | None = None, api_key: str | None = None,
-                 min_interval_s: float = 0.0):  # fmt: skip
+                 min_interval_s: float = 0.0, extra: dict | None = None):  # fmt: skip
         import os
 
         url, env = self.PROVIDERS[provider]
@@ -215,6 +219,7 @@ class ApiBackend:
         self.name = f"api:{provider}:{model}"
         self.model, self.temperature, self.max_tokens = model, temperature, max_tokens
         self.workers, self.max_retries, self.min_interval_s = workers, max_retries, min_interval_s
+        self.extra = extra or {}  # provider-specific body fields, e.g. {"reasoning_effort": "low"}
         self._lock, self._last = __import__("threading").Lock(), 0.0
 
     @staticmethod
@@ -261,27 +266,32 @@ class ApiBackend:
                     return r.json()
                 if r.status_code not in (408, 409, 429, 500, 502, 503, 504):
                     raise RuntimeError(err)  # bad key, bad request: retrying will not help
+                if r.status_code == 429 and re.search(r"per day|\bRPD\b|\bTPD\b|daily|quota", r.text, re.I):
+                    raise QuotaExhausted(f"daily quota exhausted, stop and retry later or switch model/provider: {r.text[:300]}")
             if attempt == self.max_retries:
                 raise RuntimeError(f"gave up after {attempt + 1} attempts: {err}")
             retry_after = r.headers.get("retry-after") if r is not None else None
-            time.sleep(min(float(retry_after), 60) if retry_after and retry_after.replace(".", "").isdigit() else min(2**attempt * 2, 60))
+            delay = min(float(retry_after), 60) if retry_after and retry_after.replace(".", "").isdigit() else min(2**attempt * 2, 60)
+            print(f"  [api] {err[:200]} -> retry {attempt + 1}/{self.max_retries} in {delay:.0f}s", file=__import__("sys").stderr, flush=True)
+            time.sleep(delay)
 
     def _one(self, req: Request, tools):
-        payload = {"model": self.model, "messages": self.to_wire(req.messages), "temperature": self.temperature, "max_tokens": self.max_tokens}
+        payload = {"model": self.model, "messages": self.to_wire(req.messages), "temperature": self.temperature, "max_tokens": self.max_tokens, **self.extra}
         if tools is not None:
             payload["tools"] = tools
         try:
             data = self._post(payload)
         except RuntimeError as e:
             return Generation(error=f"api error: {e}")
-        msg = data["choices"][0]["message"]
+        choice = data["choices"][0]
+        msg = choice["message"]
         usage = data.get("usage") or {}
         gen = Generation(text=msg.get("content") or "", prompt_tokens=usage.get("prompt_tokens", 0), completion_tokens=usage.get("completion_tokens", 0))
         calls = msg.get("tool_calls") or []
         if tools is None:
             return gen
         if not calls:
-            gen.error = "no tool call found"
+            gen.error = f"no tool call found (finish_reason={choice.get('finish_reason')}; if 'length', raise --max-new-tokens: reasoning models spend it before answering)"
             return gen
         fn = calls[0]["function"]  # one action per step; extra parallel calls are ignored
         try:

@@ -184,3 +184,11 @@ def test_cli_limit_is_a_seeded_sample_and_single_shot_needs_model(processed, ben
     assert len(ids("a")) == 2 and ids("a") == ids("b")
     hf = subprocess.run(EVAL + ["--data", data, "--out", runs, "--run-name", "hf1", "--split", "val", "--backend", "hf"], capture_output=True, text=True)
     assert hf.returncode != 0 and "--backend hf needs --model" in hf.stderr
+
+
+def test_single_shot_records_backend_errors(processed, capsys):
+    ex = processed["val"][:3]
+    backend = FunctionBackend(lambda r: Generation(error="api error: HTTP 400: bad field"))
+    records = run_single_shot(ex, backend)
+    assert all(r["reason"] == "no_answer" and "HTTP 400: bad field" in r["messages"][-1]["content"] for r in records)
+    assert capsys.readouterr().err.count("[backend error]") == 1  # warned once, not per question
