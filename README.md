@@ -55,3 +55,47 @@ make check   # re-verifies processed files against configs/splits.json; run befo
 - [x] leakage check passes on the synthetic benchmark trees
 - [ ] on the real data: `make data` finishes and reports gold failures; `make check` passes
 - [ ] `configs/splits.json` committed
+
+## Phase 1: evaluation harness
+
+Harness self-test (no GPU, must score 100% on every split):
+
+```powershell
+python scripts/run_eval.py --run-name oracle-val    --split val    --backend oracle --oracle-style full
+python scripts/run_eval.py --run-name oracle-test-a --split test_a --backend oracle --oracle-style full
+python scripts/run_eval.py --run-name oracle-test-b --split test_b --backend oracle --oracle-style full
+```
+
+Real model (GPU machine, e.g. Kaggle T4):
+
+```powershell
+# agent, zero-shot, 100 sampled val questions
+python scripts/run_eval.py --run-name qwen3b-agent-zs --split val --backend hf --model Qwen/Qwen2.5-Coder-3B-Instruct --limit 100
+# single-shot baseline / few-shot agent
+python scripts/run_eval.py --run-name qwen3b-single --split val --backend hf --model <id> --mode single_shot
+python scripts/run_eval.py --run-name qwen3b-agent-3shot --split val --backend hf --model <id> --few-shot 3
+```
+
+Outputs land in `runs/<run-name>/`: `config.json`, `episodes.jsonl` (full transcripts), `metrics.json`.
+Re-running the same command resumes; changed settings under an old run name are refused.
+`--metrics-only` recomputes `metrics.json` from the episodes.
+
+## Phase 1 gate
+- Oracle: 100% EX on val, test_a, test_b.
+- Two greedy runs of one baseline agree.
+- 100-question smoke run completes on a T4.
+
+## Phase 2a: programmatic SFT trajectories
+
+```powershell
+python scripts/build_sft.py          # -> data/sft/{train,val}.jsonl and results/sft_stats.json
+```
+Gold SQL is replayed through the real tools (same `ToolEnv`/`run_episodes` as inference), so transcripts match
+what the model sees at serving time. Styles: `full`, `sample`, `lean`, `recover_column`, `recover_table`.
+Rules: the schema is always viewed before SQL is written; injected errors are verified by execution and their
+assistant turn is excluded from the loss (`train_turns`); every trajectory is replayed and must reach EX = 1.
+`--max-per-db` caps dominant databases; the build aborts if any training example duplicates a test question or SQL.
+
+## Phase 2a gate
+- 100% of trajectories replay to EX = 1 (enforced; failures are counted under `skipped`).
+- `results/sft_stats.json` reviewed: style mix, step histogram, approximate token lengths (p95 within the context budget).
