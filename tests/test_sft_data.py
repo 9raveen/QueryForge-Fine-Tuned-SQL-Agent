@@ -119,3 +119,15 @@ def test_tokenize_file_and_stats(records, tmp_path):
     _, tight = tokenize_file(FakeTok(), str(path), TOOL_SCHEMAS, max_len=300)
     assert tight["dropped_too_long"] > 0 and tight["kept"] + tight["dropped_too_long"] == len(records)
     assert percentile([], 0.5) == 0 and percentile([3, 1, 2], 0.5) == 2
+
+
+def test_schema_free_prompt_is_shorter_with_the_same_trained_text(records):
+    tok = FakeTok()
+    inv = lambda: {v: k for k, v in tok.vocab.items()}  # noqa: E731
+    for rec in records[:8]:
+        with_tools = tokenize_record(tok, rec, TOOL_SCHEMAS)
+        without = tokenize_record(tok, rec, None)
+        assert len(without["input_ids"]) < len(with_tools["input_ids"]) - 50
+        v = inv()
+        text = lambda it: "".join(v[i] for i, l in zip(it["input_ids"], it["labels"]) if l != -100)  # noqa: E731
+        assert text(with_tools) == text(without) and without["n_train_tokens"] == with_tools["n_train_tokens"]

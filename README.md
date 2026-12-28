@@ -117,3 +117,8 @@ Output in `checkpoints/<run>/` (ignored by git): `adapter-final`, `adapter-lates
 Plain PyTorch loop, loss only on the trained assistant turns, logits computed only at labeled positions.
 Evaluate with `scripts/run_eval.py ... --backend hf --model <base> --adapter checkpoints/<run>/adapter-final`.
 `--max-steps` changes the LR schedule, so smoke tests and full runs need different run names (enforced).
+
+### Schema-free prompt (faster)
+The Qwen chat template prints the tool schemas (~450 tokens) into every system prompt. A fine-tuned model does not need
+them, so `--no-schema-in-prompt` (train_sft.py, check_sft_tokens.py, run_eval.py) omits that block: about 45% fewer tokens
+in training and inference. Use the same flag for training and evaluation of an adapter.

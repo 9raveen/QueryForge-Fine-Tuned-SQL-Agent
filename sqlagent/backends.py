@@ -108,6 +108,7 @@ class HFBackend:
         load_in_4bit: bool = False,
         template_kwargs: dict | None = None,
         max_prompt_tokens: int = 7000,
+        schema_in_prompt: bool = True,
     ):
         import torch
         import transformers
@@ -119,6 +120,7 @@ class HFBackend:
         self.temperature = temperature
         self.template_kwargs = template_kwargs or {}  # e.g. {"enable_thinking": False} for Qwen3
         self.max_prompt_tokens = max_prompt_tokens
+        self.schema_in_prompt = schema_in_prompt  # False: the template does not print the tool schemas (models fine-tuned without them)
         self.tok = AutoTokenizer.from_pretrained(model_id)
         self.tok.padding_side = "left"
         if self.tok.pad_token is None:
@@ -158,7 +160,7 @@ class HFBackend:
         import torch
 
         prompts = [
-            self.tok.apply_chat_template(r.messages, tools=tools, tokenize=False, add_generation_prompt=True, **self.template_kwargs)
+            self.tok.apply_chat_template(r.messages, tools=tools if self.schema_in_prompt else None, tokenize=False, add_generation_prompt=True, **self.template_kwargs)
             for r in requests
         ]
         lengths = [len(self.tok(p, add_special_tokens=False)["input_ids"]) for p in prompts]

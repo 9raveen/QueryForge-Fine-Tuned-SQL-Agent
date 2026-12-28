@@ -29,7 +29,7 @@ from sqlagent.data import read_jsonl  # noqa: E402
 from sqlagent.metrics import aggregate, format_summary, read_episodes  # noqa: E402
 
 GUARDED = ("split", "mode", "backend", "model", "adapter", "few_shot", "seed", "limit", "max_steps",
-           "temperature", "provider", "max_new_tokens", "api_extra", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
+           "temperature", "provider", "no_schema_in_prompt", "max_new_tokens", "api_extra", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
 
 
 def parse_args():
@@ -56,6 +56,7 @@ def parse_args():
     p.add_argument("--adapter")
     p.add_argument("--dtype", default="float16")
     p.add_argument("--load-in-4bit", action="store_true")
+    p.add_argument("--no-schema-in-prompt", action="store_true", help="hf: do not print the tool schemas in the prompt (for models fine-tuned that way)")
     p.add_argument("--max-new-tokens", type=int, default=512)
     p.add_argument("--temperature", type=float, default=0.0)
     p.add_argument("--template-kwargs", default="{}", help='JSON, e.g. \'{"enable_thinking": false}\' for Qwen3')
@@ -98,7 +99,7 @@ def make_backend(args, examples):
 
     return HFBackend(
         args.model, adapter=args.adapter, dtype=args.dtype, max_new_tokens=args.max_new_tokens,
-        temperature=args.temperature, load_in_4bit=args.load_in_4bit, template_kwargs=json.loads(args.template_kwargs),
+        temperature=args.temperature, load_in_4bit=args.load_in_4bit, template_kwargs=json.loads(args.template_kwargs), schema_in_prompt=not args.no_schema_in_prompt,
     )  # fmt: skip
 
 

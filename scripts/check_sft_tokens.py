@@ -36,18 +36,22 @@ def main() -> int:
     ap.add_argument("--max-len", type=int, default=2048)
     ap.add_argument("--template-kwargs", default="{}")
     ap.add_argument("--show-style", default="recover_column")
+    ap.add_argument("--no-schema-in-prompt", action="store_true")
     args = ap.parse_args()
     from transformers import AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(args.model)
     kw = json.loads(args.template_kwargs)
+    tools = None if args.no_schema_in_prompt else TOOL_SCHEMAS
     for split in ("train", "val"):
-        items, stats = tokenize_file(tok, f"{args.data}/{split}.jsonl", TOOL_SCHEMAS, max_len=args.max_len, template_kwargs=kw)
+        items, stats = tokenize_file(tok, f"{args.data}/{split}.jsonl", tools, max_len=args.max_len, template_kwargs=kw)
         print(split, json.dumps(stats))
     record = next(json.loads(line) for line in open(f"{args.data}/train.jsonl", encoding="utf-8") if json.loads(line)["style"] == args.show_style)
-    item = tokenize_record(tok, record, TOOL_SCHEMAS, max_len=100000, template_kwargs=kw)
+    item = tokenize_record(tok, record, tools, max_len=100000, template_kwargs=kw)
     text = marked(tok, item)
-    assert "list_tables" in text, "the chat template did not render the tool schemas"
+    if tools is not None:
+        assert "<tools>" in text or "list_tables" in text, "the chat template did not render the tool schemas"
+    assert "<tool_call>" in text
     for span in text.split("[[")[1:]:
         trained = span.split("]]")[0]
         assert "<|im_start|>" not in trained and "<tool_response>" not in trained, f"trained span leaks context: {trained[:80]!r}"
