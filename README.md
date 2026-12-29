@@ -122,3 +122,11 @@ Evaluate with `scripts/run_eval.py ... --backend hf --model <base> --adapter che
 The Qwen chat template prints the tool schemas (~450 tokens) into every system prompt. A fine-tuned model does not need
 them, so `--no-schema-in-prompt` (train_sft.py, check_sft_tokens.py, run_eval.py) omits that block: about 45% fewer tokens
 in training and inference. Use the same flag for training and evaluation of an adapter.
+
+## Durable training on Kaggle (Phase 3d)
+
+Kaggle wipes `/kaggle/working` on a session restart. `--hf-repo user/name` makes training upload every checkpoint
+(adapter, optimizer state, log) to a private Hugging Face repo and restore from it on start, so re-running the same
+command resumes exactly where it stopped. Needs `HF_TOKEN` (write scope) in the environment.
+
+    !python scripts/train_sft.py --run-name sft-v1 --epochs 2 --no-schema-in-prompt --hf-repo <hf-user>/sql-agent-sft-v1

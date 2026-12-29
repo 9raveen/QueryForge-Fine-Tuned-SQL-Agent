@@ -124,3 +124,15 @@ def test_resume_after_a_crash_matches_an_uninterrupted_run(data, tmp_path):
     for (n1, p1), (n2, p2) in zip(full.named_parameters(), resumed.named_parameters()):
         if p1.requires_grad:
             assert torch.allclose(p1, p2, atol=1e-5), n1
+
+
+def test_on_save_hook_gets_every_checkpoint_and_the_final_save(data, tmp_path):
+    items, vocab = data
+    seen = []
+    model = make_lora_model(tiny_model(vocab), r=4, alpha=8, dropout=0.0)
+    train(model, items[:16], items[16:], out_dir=tmp_path / "h", pad_id=0, device=DEVICE, token_budget=4000, seqs_per_step=4,
+          epochs=2, lr=1e-3, save_every=3, eval_every=1000, log=lambda *_: None,
+          on_save=lambda out, step: seen.append((step, (out / "state.pt").exists(), (out / "adapter-latest").exists())))  # fmt: skip
+    total = json.loads((tmp_path / "h" / "train_summary.json").read_text())["steps"]
+    assert [s for s, *_ in seen][:-1] == list(range(3, total, 3)) and seen[-1][0] == total
+    assert all(state and adapter for _, state, adapter in seen)

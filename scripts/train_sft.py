@@ -41,6 +41,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--no-grad-checkpointing", action="store_true")
     ap.add_argument("--no-schema-in-prompt", action="store_true", help="omit the tool-schema block from the prompt (about 45%% fewer tokens)")
+    ap.add_argument("--hf-repo", default="", help="private Hugging Face repo (user/name) that receives every checkpoint and is restored on restart; needs HF_TOKEN")
     ap.add_argument("--template-kwargs", default="{}")
     args = ap.parse_args()
 
@@ -49,6 +50,12 @@ def main() -> int:
 
     run_dir = Path(args.out) / args.run_name
     run_dir.mkdir(parents=True, exist_ok=True)
+    on_save = None
+    if args.hf_repo:
+        from sqlagent.hub import make_uploader, restore
+
+        restore(args.hf_repo, run_dir)
+        on_save = make_uploader(args.hf_repo)
     cfg_path = run_dir / "config.json"
     if cfg_path.exists():
         old = json.loads(cfg_path.read_text())
@@ -81,7 +88,7 @@ def main() -> int:
     summary = train(
         model, train_items, val_items, out_dir=run_dir, pad_id=tok.pad_token_id if tok.pad_token_id is not None else 0, device=device,
         epochs=args.epochs, lr=args.lr, token_budget=args.token_budget, seqs_per_step=args.seqs_per_step, seed=args.seed, amp=amp,
-        max_steps=args.max_steps, eval_every=args.eval_every, save_every=args.save_every,
+        max_steps=args.max_steps, eval_every=args.eval_every, save_every=args.save_every, on_save=on_save,
     )  # fmt: skip
     print("done", json.dumps(summary))
     return 0

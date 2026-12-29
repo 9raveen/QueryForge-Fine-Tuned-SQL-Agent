@@ -128,7 +128,7 @@ def evaluate(model, items, *, token_budget, pad_id, device, amp, limit: int = 0)
 
 def train(
     model, train_items, val_items, *, out_dir, pad_id, device, epochs=2, lr=2e-4, token_budget=4096, seqs_per_step=16,
-    seed=13, amp=False, max_steps=0, eval_every=100, save_every=100, eval_limit=200, grad_clip=1.0, log=print,
+    seed=13, amp=False, max_steps=0, eval_every=100, save_every=100, eval_limit=200, grad_clip=1.0, log=print, on_save=None,
 ):  # fmt: skip
     """Returns a summary dict. Resumes from out_dir/state.pt + out_dir/adapter-latest if present."""
     import torch
@@ -153,9 +153,11 @@ def train(
             log_path.write_text("".join(l + "\n" for l in kept))
         log(f"resumed at step {start}/{total}")
 
-    def save(step: int) -> None:
+    def save(step: int, notify: bool = True) -> None:
         model.save_pretrained(out / "adapter-latest")
         torch.save({"step": step, "opt": opt.state_dict(), "scaler": scaler.state_dict()}, out / "state.pt")
+        if on_save and notify:
+            on_save(out, step)
 
     history, t0, padded_tokens = [], time.time(), 0
     model.train()
@@ -188,9 +190,11 @@ def train(
         if (step + 1) % save_every == 0 and step + 1 < total:
             save(step + 1)
     model.save_pretrained(out / "adapter-final")
-    save(total)
+    save(total, notify=False)  # the hook fires once below, after adapter-final and the summary exist
     summary = {"steps": total, "resumed_from": start, "final_loss": history[-1]["loss"] if history else None,
                "final_val_loss": next((h["val_loss"] for h in reversed(history) if "val_loss" in h), None),
                "seconds": round(time.time() - t0), "peak_gpu_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None}  # fmt: skip
     (out / "train_summary.json").write_text(json.dumps(summary, indent=2))
+    if on_save:
+        on_save(out, total)  # also uploads adapter-final and the summary
     return summary
