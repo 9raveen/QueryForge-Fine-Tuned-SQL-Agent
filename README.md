@@ -130,3 +130,17 @@ Kaggle wipes `/kaggle/working` on a session restart. `--hf-repo user/name` makes
 command resumes exactly where it stopped. Needs `HF_TOKEN` (write scope) in the environment.
 
     !python scripts/train_sft.py --run-name sft-v1 --epochs 2 --no-schema-in-prompt --hf-repo <hf-user>/sql-agent-sft-v1
+
+## Plain-JSON tool calls (Phase 3e)
+
+`sft-v1` trained fine (val loss 0.534) but generated garbage at inference. Diagnosis on the real model: it wrote the correct
+call content but emitted `<|im_start|>`/`<|im_end|>` where the chat template wants the special tokens `<tool_call>` /
+`</tool_call>`; P(`<tool_call>`) at the first answer position was about 0.001. Those output embeddings are barely trained
+in Qwen2.5-Coder, and LoRA on the attention/MLP projections cannot teach the model to produce them. That also explains why val
+loss stalled at 0.53 from step 100. Qwen2.5's default `repetition_penalty=1.05` (applied even to greedy decoding) then pushed
+the model off `<|im_start|>` onto junk tokens.
+
+Fix: `--plain-calls` (train, eval, check_sft_tokens) writes each call as plain JSON text in the assistant message
+(`{"name": "list_tables", "arguments": {}}`), which uses ordinary, well-trained tokens; `parse_tool_call` already accepts it.
+`run_eval.py --repetition-penalty 1.0` disables the default penalty. Note: the baselines in `results/` ran with the model default
+(1.05); re-run them with `--repetition-penalty 1.0` for an equal-footing comparison.

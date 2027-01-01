@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from typing import Sequence
 
+from sqlagent.toolparse import plain_tool_calls
+
 
 class TemplateMismatch(ValueError):
     """The chat template is not append-only, or a mask boundary does not fall on a token boundary."""
@@ -36,9 +38,10 @@ def completion_spans(tok, messages: Sequence[dict], train_turns: Sequence[int], 
     return full, spans
 
 
-def tokenize_record(tok, record: dict, tools, *, max_len: int = 2048, template_kwargs: dict | None = None) -> dict | None:
+def tokenize_record(tok, record: dict, tools, *, max_len: int = 2048, template_kwargs: dict | None = None, plain_calls: bool = False) -> dict | None:
     """None if the conversation is longer than ``max_len`` tokens (dropped, never truncated)."""
-    full, spans = completion_spans(tok, record["messages"], record["train_turns"], tools, template_kwargs)
+    messages = plain_tool_calls(record["messages"]) if plain_calls else record["messages"]  # one message in, one out: train_turns still index it
+    full, spans = completion_spans(tok, messages, record["train_turns"], tools, template_kwargs)
     enc = tok(full, add_special_tokens=False, return_offsets_mapping=True)
     ids, offsets = list(enc["input_ids"]), enc["offset_mapping"]
     if len(ids) > max_len:
@@ -68,14 +71,14 @@ def percentile(values: list[int], p: float) -> int:
     return values[min(len(values) - 1, int(p * len(values)))] if values else 0
 
 
-def tokenize_file(tok, path: str, tools, *, max_len: int = 2048, limit: int = 0, template_kwargs: dict | None = None):
+def tokenize_file(tok, path: str, tools, *, max_len: int = 2048, limit: int = 0, template_kwargs: dict | None = None, plain_calls: bool = False):
     """(examples, stats) for a data/sft/*.jsonl file."""
     out, dropped = [], 0
     with open(path, encoding="utf-8") as fh:
         for n, line in enumerate(fh):
             if limit and n >= limit:
                 break
-            item = tokenize_record(tok, json.loads(line), tools, max_len=max_len, template_kwargs=template_kwargs)
+            item = tokenize_record(tok, json.loads(line), tools, max_len=max_len, template_kwargs=template_kwargs, plain_calls=plain_calls)
             if item is None:
                 dropped += 1
             else:

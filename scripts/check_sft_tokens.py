@@ -37,6 +37,7 @@ def main() -> int:
     ap.add_argument("--template-kwargs", default="{}")
     ap.add_argument("--show-style", default="recover_column")
     ap.add_argument("--no-schema-in-prompt", action="store_true")
+    ap.add_argument("--plain-calls", action="store_true")
     args = ap.parse_args()
     from transformers import AutoTokenizer
 
@@ -44,14 +45,18 @@ def main() -> int:
     kw = json.loads(args.template_kwargs)
     tools = None if args.no_schema_in_prompt else TOOL_SCHEMAS
     for split in ("train", "val"):
-        items, stats = tokenize_file(tok, f"{args.data}/{split}.jsonl", tools, max_len=args.max_len, template_kwargs=kw)
+        items, stats = tokenize_file(tok, f"{args.data}/{split}.jsonl", tools, max_len=args.max_len, template_kwargs=kw, plain_calls=args.plain_calls)
         print(split, json.dumps(stats))
     record = next(json.loads(line) for line in open(f"{args.data}/train.jsonl", encoding="utf-8") if json.loads(line)["style"] == args.show_style)
-    item = tokenize_record(tok, record, tools, max_len=100000, template_kwargs=kw)
+    item = tokenize_record(tok, record, tools, max_len=100000, template_kwargs=kw, plain_calls=args.plain_calls)
     text = marked(tok, item)
     if tools is not None:
         assert "<tools>" in text or "list_tables" in text, "the chat template did not render the tool schemas"
-    assert "<tool_call>" in text
+    if args.plain_calls:
+        assert "<tool_call>" not in text, "plain-calls text must contain no <tool_call> tokens"
+        assert all(s.startswith('{"name"') for s in (x.split("]]")[0] for x in text.split("[[")[1:])), "a trained span does not start with the JSON call"
+    else:
+        assert "<tool_call>" in text
     for span in text.split("[[")[1:]:
         trained = span.split("]]")[0]
         assert "<|im_start|>" not in trained and "<tool_response>" not in trained, f"trained span leaks context: {trained[:80]!r}"

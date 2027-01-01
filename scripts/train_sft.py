@@ -41,6 +41,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--no-grad-checkpointing", action="store_true")
     ap.add_argument("--no-schema-in-prompt", action="store_true", help="omit the tool-schema block from the prompt (about 45%% fewer tokens)")
+    ap.add_argument("--plain-calls", action="store_true", help="write assistant tool calls as plain JSON text instead of <tool_call> tokens (needed: those tokens are not learnable with LoRA here)")
     ap.add_argument("--hf-repo", default="", help="private Hugging Face repo (user/name) that receives every checkpoint and is restored on restart; needs HF_TOKEN")
     ap.add_argument("--template-kwargs", default="{}")
     args = ap.parse_args()
@@ -59,7 +60,7 @@ def main() -> int:
     cfg_path = run_dir / "config.json"
     if cfg_path.exists():
         old = json.loads(cfg_path.read_text())
-        keys = ("model", "lr", "lora_r", "lora_alpha", "epochs", "seed", "token_budget", "seqs_per_step", "max_len", "train_limit", "max_steps", "no_schema_in_prompt")
+        keys = ("model", "lr", "lora_r", "lora_alpha", "epochs", "seed", "token_budget", "seqs_per_step", "max_len", "train_limit", "max_steps", "no_schema_in_prompt", "plain_calls")
         changed = {k: (old.get(k), getattr(args, k)) for k in keys if k in old and old[k] != getattr(args, k)}
         if changed:
             print(f"run '{args.run_name}' exists with different settings {changed}; use a new --run-name", file=sys.stderr)
@@ -73,8 +74,8 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(args.model)
     kw = json.loads(args.template_kwargs)
     tools = None if args.no_schema_in_prompt else TOOL_SCHEMAS
-    train_items, tstats = tokenize_file(tok, f"{args.data}/train.jsonl", tools, max_len=args.max_len, limit=args.train_limit, template_kwargs=kw)
-    val_items, vstats = tokenize_file(tok, f"{args.data}/val.jsonl", tools, max_len=args.max_len, template_kwargs=kw)
+    train_items, tstats = tokenize_file(tok, f"{args.data}/train.jsonl", tools, max_len=args.max_len, limit=args.train_limit, template_kwargs=kw, plain_calls=args.plain_calls)
+    val_items, vstats = tokenize_file(tok, f"{args.data}/val.jsonl", tools, max_len=args.max_len, template_kwargs=kw, plain_calls=args.plain_calls)
     print("train data", json.dumps(tstats), "\nval data", json.dumps(vstats), f"\ndevice {device}, amp {amp}")
 
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float16 if amp else torch.float32, attn_implementation="sdpa")

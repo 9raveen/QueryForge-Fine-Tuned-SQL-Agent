@@ -49,6 +49,30 @@ def parse_tool_call(text: str) -> tuple[dict | None, str | None]:
     return {"name": obj["name"], "arguments": {} if args is None else args}, None
 
 
+def plain_tool_calls(messages: list[dict]) -> list[dict]:
+    """Copy of ``messages`` where each assistant tool call is written as plain JSON text in ``content``.
+
+    Qwen's chat template renders structured calls with the special tokens <tool_call> / </tool_call>. Their output
+    embeddings are barely trained in Qwen2.5-Coder, so LoRA cannot teach the model to *emit* them (it wrote
+    <|im_start|>/<|im_end|> instead). Plain JSON uses ordinary tokens; the parser accepts bare JSON.
+    """
+    out = []
+    for m in messages:
+        calls = m.get("tool_calls") if m.get("role") == "assistant" else None
+        if not calls:
+            out.append(m)
+            continue
+        parts = [(m.get("content") or "").strip()]
+        for tc in calls:
+            fn = tc["function"]
+            args = fn["arguments"]
+            if isinstance(args, str):
+                args = json.loads(args)
+            parts.append(json.dumps({"name": fn["name"], "arguments": args}))
+        out.append({"role": "assistant", "content": "\n".join(p for p in parts if p)})
+    return out
+
+
 def strip_tool_call(text: str) -> str:
     """The free-text part of a turn, without the tool-call tags (chat templates re-add those from structure)."""
     text = text or ""

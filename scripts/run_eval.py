@@ -29,7 +29,7 @@ from sqlagent.data import read_jsonl  # noqa: E402
 from sqlagent.metrics import aggregate, format_summary, read_episodes  # noqa: E402
 
 GUARDED = ("split", "mode", "backend", "model", "adapter", "few_shot", "seed", "limit", "max_steps",
-           "temperature", "provider", "no_schema_in_prompt", "max_new_tokens", "api_extra", "oracle_style", "dtype", "load_in_4bit", "template_kwargs")  # fmt: skip
+           "temperature", "provider", "no_schema_in_prompt", "max_new_tokens", "api_extra", "oracle_style", "dtype", "load_in_4bit", "template_kwargs", "plain_calls", "repetition_penalty")  # fmt: skip
 
 
 def parse_args():
@@ -57,6 +57,8 @@ def parse_args():
     p.add_argument("--dtype", default="float16")
     p.add_argument("--load-in-4bit", action="store_true")
     p.add_argument("--no-schema-in-prompt", action="store_true", help="hf: do not print the tool schemas in the prompt (for models fine-tuned that way)")
+    p.add_argument("--plain-calls", action="store_true", help="hf: show earlier tool calls as plain JSON text (for models trained with --plain-calls)")
+    p.add_argument("--repetition-penalty", type=float, default=None, help="hf: override the model default (Qwen2.5 ships 1.05, which also applies to greedy decoding)")
     p.add_argument("--max-new-tokens", type=int, default=512)
     p.add_argument("--temperature", type=float, default=0.0)
     p.add_argument("--template-kwargs", default="{}", help='JSON, e.g. \'{"enable_thinking": false}\' for Qwen3')
@@ -100,6 +102,7 @@ def make_backend(args, examples):
     return HFBackend(
         args.model, adapter=args.adapter, dtype=args.dtype, max_new_tokens=args.max_new_tokens,
         temperature=args.temperature, load_in_4bit=args.load_in_4bit, template_kwargs=json.loads(args.template_kwargs), schema_in_prompt=not args.no_schema_in_prompt,
+        plain_calls=args.plain_calls, repetition_penalty=args.repetition_penalty,
     )  # fmt: skip
 
 

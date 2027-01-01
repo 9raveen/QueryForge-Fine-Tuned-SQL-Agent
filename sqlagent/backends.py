@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Callable, Protocol, Sequence
 
 from .sandbox import Sandbox
-from .toolparse import parse_tool_call
+from .toolparse import parse_tool_call, plain_tool_calls
 
 
 @dataclass
@@ -109,6 +109,8 @@ class HFBackend:
         template_kwargs: dict | None = None,
         max_prompt_tokens: int = 7000,
         schema_in_prompt: bool = True,
+        plain_calls: bool = False,
+        repetition_penalty: float | None = None,
     ):
         import torch
         import transformers
@@ -120,6 +122,8 @@ class HFBackend:
         self.temperature = temperature
         self.template_kwargs = template_kwargs or {}  # e.g. {"enable_thinking": False} for Qwen3
         self.max_prompt_tokens = max_prompt_tokens
+        self.plain_calls = plain_calls  # history shows earlier calls as plain JSON text (matches --plain-calls training)
+        self.repetition_penalty = repetition_penalty  # None: the model's generation_config default (1.05 for Qwen2.5!)
         self.schema_in_prompt = schema_in_prompt  # False: the template does not print the tool schemas (models fine-tuned without them)
         self.tok = AutoTokenizer.from_pretrained(model_id)
         self.tok.padding_side = "left"
@@ -160,7 +164,7 @@ class HFBackend:
         import torch
 
         prompts = [
-            self.tok.apply_chat_template(r.messages, tools=tools if self.schema_in_prompt else None, tokenize=False, add_generation_prompt=True, **self.template_kwargs)
+            self.tok.apply_chat_template(plain_tool_calls(r.messages) if self.plain_calls else r.messages, tools=tools if self.schema_in_prompt else None, tokenize=False, add_generation_prompt=True, **self.template_kwargs)
             for r in requests
         ]
         lengths = [len(self.tok(p, add_special_tokens=False)["input_ids"]) for p in prompts]
@@ -174,6 +178,8 @@ class HFBackend:
         if keep:
             enc = self.tok([prompts[i] for i in keep], return_tensors="pt", padding=True, add_special_tokens=False).to(self.model.device)
             gen_kwargs = {"max_new_tokens": self.max_new_tokens, "pad_token_id": self.tok.pad_token_id, "do_sample": self.temperature > 0}
+            if self.repetition_penalty is not None:
+                gen_kwargs["repetition_penalty"] = self.repetition_penalty
             if self.temperature > 0:
                 gen_kwargs.update(temperature=self.temperature, top_p=0.95)
             with torch.no_grad():

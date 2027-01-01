@@ -131,3 +131,37 @@ def test_schema_free_prompt_is_shorter_with_the_same_trained_text(records):
         v = inv()
         text = lambda it: "".join(v[i] for i, l in zip(it["input_ids"], it["labels"]) if l != -100)  # noqa: E731
         assert text(with_tools) == text(without) and without["n_train_tokens"] == with_tools["n_train_tokens"]
+
+
+def test_plain_calls_trains_json_text_without_tool_call_tokens(records):
+    from sqlagent.toolparse import parse_tool_call, plain_tool_calls
+
+    tok = FakeTok()
+    inv = lambda: {v: k for k, v in tok.vocab.items()}  # noqa: E731
+    for rec in records[:12]:
+        item = tokenize_record(tok, rec, None, plain_calls=True)
+        v = inv()
+        trained = "".join(v[i] for i, l in zip(item["input_ids"], item["labels"]) if l != -100)
+        full = "".join(v[i] for i in item["input_ids"])
+        assert "<tool_call>" not in full and "</tool_call>" not in full
+        plain = plain_tool_calls(rec["messages"])
+        assert len(plain) == len(rec["messages"]) and all("tool_calls" not in m for m in plain)
+        for i in rec["train_turns"]:  # every trained turn is exactly a JSON call the eval parser accepts
+            call, err = parse_tool_call(plain[i]["content"])
+            assert err is None and call == rec["messages"][i]["tool_calls"][0]["function"] | {} and plain[i]["content"].startswith('{"name"')
+            assert re.sub(r"\s+", "", plain[i]["content"]) in re.sub(r"\s+", "", trained)
+        assert item["n_train_tokens"] > 0 and "<|im_end|>" in trained
+
+
+def test_plain_tool_calls_keeps_other_messages_and_free_text():
+    from sqlagent.toolparse import plain_tool_calls
+
+    msgs = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "thinking", "tool_calls": [{"type": "function", "function": {"name": "run_sql", "arguments": '{"sql": "SELECT 1"}'}}]},
+        {"role": "tool", "name": "run_sql", "content": "1"},
+    ]
+    out = plain_tool_calls(msgs)
+    assert out[0] is msgs[0] and out[2] is msgs[2]
+    assert out[1] == {"role": "assistant", "content": 'thinking\n{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}'}
+    assert "tool_calls" in msgs[1]  # the input is not modified
